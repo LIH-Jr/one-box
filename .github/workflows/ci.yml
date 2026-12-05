@@ -1,0 +1,77 @@
+# Every push and PR: lint the infra, test and scan the app, prove zero-downtime deploys.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ansible-core ansible-lint yamllint
+      - run: ansible-galaxy collection install -r ansible/requirements.yml
+      - name: yamllint
+        run: yamllint .
+      - name: ansible-lint
+        working-directory: ansible
+        run: ansible-lint site.yml
+      - name: shellcheck
+        run: shellcheck scripts/*.sh
+
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: app/go.mod
+      - name: Test
+        working-directory: app
+        run: go vet ./... && go test ./...
+      - name: Build image
+        run: docker build --build-arg VERSION=${GITHUB_SHA::7} -t one-box-app:ci app
+      - name: Image size
+        run: docker images one-box-app:ci --format 'Image size {{.Size}}' | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Scan for vulnerabilities
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: one-box-app:ci
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          ignore-unfixed: true
+
+  zero-downtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build v1 and v2
+        run: |
+          docker build -q --build-arg VERSION=v1 -t one-box-app:v1 app
+          docker build -q --build-arg VERSION=v2 -t one-box-app:v2 app
+      - name: Start the stack on v1
+        run: |
+          mkdir -p "$RUNNER_TEMP/box"
+          cp stack/compose.yml stack/Caddyfile scripts/deploy.sh "$RUNNER_TEMP/box/"
+          cp stack/upstream.caddy.example "$RUNNER_TEMP/box/upstream.caddy"
+          sed 's/one-box-app:dev/one-box-app:v1/' stack/.env.example > "$RUNNER_TEMP/box/.env"
+          cd "$RUNNER_TEMP/box" && docker compose up -d caddy app-blue
+          for _ in $(seq 1 20); do curl -skf https://localhost/health && break; sleep 2; done
+      - name: Deploy v2 under load
+        run: scripts/zero-downtime-test.sh "$RUNNER_TEMP/box" https://localhost/health one-box-app:v2
+      - name: Green is live on v2
+        run: curl -sk https://localhost/health | jq -e '.color == "green" and .version == "v2"'

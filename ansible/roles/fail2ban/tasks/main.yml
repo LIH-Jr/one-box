@@ -1,0 +1,12 @@
+- name: Configure fail2ban for SSH
+  ansible.builtin.template:
+    src: jail.local.j2
+    dest: /etc/fail2ban/jail.local
+    mode: "0644"
+  notify: Restart fail2ban
+
+- name: Keep fail2ban running
+  ansible.builtin.service:
+    name: fail2ban
+    state: started
+    enabled: true

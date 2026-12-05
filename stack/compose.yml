@@ -1,0 +1,47 @@
+# Caddy in front, two app slots (blue/green) behind it, status page on the side.
+name: onebox
+
+x-app: &app
+  restart: unless-stopped
+  read_only: true
+  security_opt: [no-new-privileges:true]
+  healthcheck:
+    test: ["CMD", "/app", "-healthcheck"]
+    interval: 5s
+    timeout: 2s
+    retries: 3
+    start_period: 3s
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./upstream.caddy:/etc/caddy/upstream.caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  app-blue:
+    <<: *app
+    image: ${APP_BLUE_IMAGE}
+    environment: { COLOR: blue }
+
+  app-green:
+    <<: *app
+    image: ${APP_GREEN_IMAGE}
+    environment: { COLOR: green }
+
+  status:
+    image: louislam/uptime-kuma:1
+    restart: unless-stopped
+    volumes: [kuma_data:/app/data]
+
+volumes:
+  caddy_data:
+  caddy_config:
+  kuma_data:

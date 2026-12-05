@@ -1,0 +1,20 @@
+{
+	email {$ACME_EMAIL}
+}
+
+# The app. upstream.caddy points at app-blue or app-green; deploy.sh flips it.
+{$DOMAIN} {
+	encode zstd gzip
+	import /etc/caddy/upstream.caddy
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
+
+# Uptime Kuma status page.
+status.{$DOMAIN} {
+	reverse_proxy status:3001
+}

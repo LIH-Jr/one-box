@@ -1,0 +1,31 @@
+- name: Install restic
+  ansible.builtin.apt:
+    name: restic
+    state: present
+
+- name: Backup credentials (root only)
+  ansible.builtin.template:
+    src: restic.env.j2
+    dest: /etc/restic.env
+    mode: "0600"
+
+- name: Backup script
+  ansible.builtin.template:
+    src: backup.sh.j2
+    dest: /usr/local/bin/onebox-backup
+    mode: "0750"
+
+- name: Backup service and daily timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: "0644"
+  loop: [onebox-backup.service, onebox-backup.timer]
+  notify: Reload systemd
+
+- name: Start the timer
+  ansible.builtin.systemd_service:
+    name: onebox-backup.timer
+    enabled: true
+    state: started
+    daemon_reload: true

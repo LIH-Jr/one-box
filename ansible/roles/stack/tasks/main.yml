@@ -1,0 +1,44 @@
+- name: Stack folder owned by the deploy user
+  ansible.builtin.file:
+    path: "{{ stack_dir }}"
+    state: directory
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0755"
+
+- name: Copy the stack (compose, Caddy, deploy script)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../{{ item.src }}"
+    dest: "{{ stack_dir }}/{{ item.dest }}"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: stack/compose.yml, dest: compose.yml, mode: "0644" }
+    - { src: stack/Caddyfile, dest: Caddyfile, mode: "0644" }
+    - { src: scripts/deploy.sh, dest: deploy.sh, mode: "0755" }
+
+- name: Active upstream (created once, then owned by deploy.sh)
+  ansible.builtin.copy:
+    dest: "{{ stack_dir }}/upstream.caddy"
+    content: "reverse_proxy app-blue:8080\n"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0644"
+    force: false
+
+- name: Stack settings
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ stack_dir }}/.env"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0600"
+    force: false
+
+- name: Start the stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ stack_dir }}"
+    services: [caddy, app-blue, status]
+    state: present
+  when: stack_start | default(true) | bool

@@ -1,0 +1,7 @@
+[Unit]
+Description=One-box backup to {{ restic_repository }}
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/onebox-backup

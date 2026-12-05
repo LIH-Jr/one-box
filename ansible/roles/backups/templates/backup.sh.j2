@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Snapshot the stack's data and prune old snapshots. Managed by Ansible.
+set -euo pipefail
+set -a; source /etc/restic.env; set +a
+
+restic snapshots >/dev/null 2>&1 || restic init
+restic backup {{ stack_dir }} /var/lib/docker/volumes --tag onebox
+restic forget --tag onebox --keep-daily {{ backup_keep_daily }} --keep-weekly {{ backup_keep_weekly }} --prune
+restic check --read-data-subset=5%

@@ -1,0 +1,6 @@
+# Your real server and keys stay local
+ansible/inventory.ini
+keys/authorized_keys
+stack/.env
+stack/upstream.caddy
+*.retry

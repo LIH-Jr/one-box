@@ -1,0 +1,25 @@
+# Who deploys, and how they log in.
+deploy_user: deploy
+deploy_ssh_keys_file: "{{ playbook_dir }}/../keys/authorized_keys"
+ssh_port: 22
+
+timezone: UTC
+swap_size_mb: 1024
+
+# Where the stack lives on the server.
+stack_dir: /opt/one-box
+
+# Off-site backups with restic (any S3-compatible bucket).
+backups_enabled: false
+restic_repository: "s3:https://s3.eu-central-1.amazonaws.com/my-onebox-backups"
+restic_password: "{{ lookup('env', 'RESTIC_PASSWORD') }}"
+aws_access_key_id: "{{ lookup('env', 'AWS_ACCESS_KEY_ID') }}"
+aws_secret_access_key: "{{ lookup('env', 'AWS_SECRET_ACCESS_KEY') }}"
+backup_time: "03:30"
+backup_keep_daily: 7
+backup_keep_weekly: 4
+
+# The stack: app at DOMAIN, status page at status.DOMAIN.
+domain: onebox.example.com
+acme_email: you@example.com
+app_image: ghcr.io/lih-jr/one-box-app:latest

@@ -1,0 +1,13 @@
+# Fresh Ubuntu 24.04 → hardened Docker host running the stack.
+- name: One-box server
+  hosts: onebox
+  become: true
+  roles:
+    - { role: base, tags: [base] }
+    - { role: users, tags: [users] }
+    - { role: ssh, tags: [ssh] }
+    - { role: firewall, tags: [firewall] }
+    - { role: fail2ban, tags: [fail2ban] }
+    - { role: docker, tags: [docker] }
+    - { role: backups, tags: [backups], when: backups_enabled | bool }
+    - { role: stack, tags: [stack] }

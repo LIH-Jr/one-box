@@ -1,0 +1,42 @@
+# Runs the playbook on a fresh Ubuntu runner, twice. The second run must change nothing.
+name: Playbook
+
+on:
+  push:
+    paths: [ansible/**, .github/workflows/playbook.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  converge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ansible
+    env:
+      # Docker is preinstalled on runners and the stack is tested in CI; ssh hardening would lock out the runner user.
+      SKIP: docker,stack,ssh
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx install ansible-core
+      - run: ansible-galaxy collection install -r requirements.yml
+      - name: Test key and local inventory
+        run: |
+          mkdir -p ../keys && ssh-keygen -q -t ed25519 -N "" -f "$RUNNER_TEMP/id" && cp "$RUNNER_TEMP/id.pub" ../keys/authorized_keys
+          printf '[onebox]\nbox ansible_connection=local\n' > inventory.ini
+      - name: First run
+        run: ansible-playbook site.yml --skip-tags "$SKIP"
+      - name: Second run changes nothing
+        run: |
+          ansible-playbook site.yml --skip-tags "$SKIP" | tee run2.log
+          grep -qE 'changed=0 +unreachable=0 +failed=0' run2.log
+      - name: Server is hardened
+        run: |
+          sudo ufw status | grep -q "Status: active"
+          sudo ufw status | grep -qE "^443/tcp +ALLOW"
+          systemctl is-active fail2ban
+          id deploy
+          cat /etc/apt/apt.conf.d/20auto-upgrades
