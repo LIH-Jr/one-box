@@ -3,8 +3,10 @@
 # checks the stack files came back. A backup you never restored is a guess.
 set -euo pipefail
 # Written by Ansible on the server.
+set -a
 # shellcheck source=/dev/null
-set -a; source /etc/restic.env; set +a
+source /etc/restic.env
+set +a
 
 target=$(mktemp -d)
 trap 'rm -rf "$target"' EXIT
