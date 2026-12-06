@@ -22,7 +22,7 @@ flowchart LR
 | **Zero-downtime deploys** | CI deploys v1 → v2 while sending ~10 requests/s. Any failed request fails the build. Locally: **211 requests, 0 failed** |
 | **Bad builds never go live** | The new slot must pass its healthcheck before Caddy switches. A broken image is stopped and the old one keeps serving |
 | **Playbook is idempotent** | CI runs it twice on a fresh Ubuntu 24.04. The second run must report `changed=0` |
-| **Small, clean image** | Static Go binary on `scratch`: **~8 MB**, no shell, runs as non-root. Trivy scans every build |
+| **Small, clean image** | Static Go binary on `scratch`: **~10 MB**, no shell, runs as non-root. Trivy scans every build |
 | **Backups restore** | `restore-test.sh` restores the latest snapshot and checks the files came back |
 
 ## What the playbook does

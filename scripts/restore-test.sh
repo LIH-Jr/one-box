@@ -2,7 +2,8 @@
 # Proves backups work: restores the latest snapshot to a temp folder and
 # checks the stack files came back. A backup you never restored is a guess.
 set -euo pipefail
-# shellcheck source=/dev/null  # written by Ansible on the server
+# Written by Ansible on the server.
+# shellcheck source=/dev/null
 set -a; source /etc/restic.env; set +a
 
 target=$(mktemp -d)

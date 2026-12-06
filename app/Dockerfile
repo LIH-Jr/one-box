@@ -1,5 +1,5 @@
 # Build a static binary, ship it on an empty image: ~5 MB, nothing to patch.
-FROM golang:1.23-alpine AS build
+FROM golang:1.27-alpine AS build
 WORKDIR /src
 COPY go.mod ./
 COPY *.go ./
